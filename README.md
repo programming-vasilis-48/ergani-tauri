@@ -1,101 +1,49 @@
 # Ergani Schedule Manager
 
-A desktop application for managing employee schedules and integrating with the Ergani system.
+A Windows desktop app that checks **planned shifts against the hours staff actually worked** before a company's schedule data goes to **ERGANI**, the Greek Ministry of Labour's employment register.
 
-![Application Screenshot](docs/screenshot.png)
+## The problem
 
-## Features
+A Greek law made it mandatory for employers to declare their staff's work schedules in ERGANI. If employees work hours that don't match what was declared (overtime, unpaid extra hours, night or Sunday work), the business owner is liable. Checking this by hand across Excel exports is slow and error-prone.
 
-- Create, edit, and manage employee schedules
-- Submit schedule data directly to the Ergani system
-- Generate reports and visualize employee work hours
-- Export schedules to various formats (PDF, Excel, CSV)
-- Dark and light theme support
-- Windows platform support
+## What the app does
 
-## Installation
+1. Logs in to the ERGANI services with the company's own credentials (entered in the app, never stored in the code) and downloads employee information and the **planned** schedule for a date range.
+2. Reads the **actual** clock-in / clock-out records from the company's Excel export.
+3. Matches every employee shift by shift and flags differences: extra or missing hours, late starts, early finishes.
+4. Calculates **night hours** (22:00–06:00), **Sunday hours** and **public-holiday** hours, including the moving Orthodox Easter holidays.
+5. Shows the combined result in a searchable, sortable table grouped per employee, with a summary per person.
 
-1. Download the latest Windows installer from the [releases page](https://github.com/programming-vasilis-48/ergani-tauri/releases).
-2. Run the installer and follow the instructions.
-3. The application will be installed and a shortcut will be created on your desktop.
+Built alone and used in production by **a car repair shop, a security company and two accounting offices**.
+
+## Architecture
+
+```
+React + TypeScript UI (Vite, Bootstrap, Tabulator)
+        │  Tauri invoke
+        ▼
+Rust (Tauri) shell ── runs ──► Python backend
+                                 ├─ gen_info.py            ERGANI web-services API client (requests)
+                                 ├─ schedule.py            planned-schedule download (Selenium)
+                                 ├─ preprocess_planned.py  planned shifts  → normalized records
+                                 ├─ preprocess_actual.py   actual clocking → normalized records
+                                 ├─ combiner.py            match shifts, night/Sunday/holiday hours
+                                 └─ summary.py             per-employee totals (pandas)
+```
+
+A GitHub Actions workflow (`.github/workflows/release.yml`) builds the installer when a version tag is pushed, and the app checks `update.json` for new versions.
 
 ## Development
 
-### Prerequisites
+Requires Node.js 16+, Rust, and Python 3.10+.
 
-- Node.js 16 or later
-- Rust and Cargo
-- Python 3.7 or later
-
-### Setup
-
-1. Clone the repository:
-   ```
-   git clone https://github.com/programming-vasilis-48/ergani-tauri.git
-   cd ergani-tauri
-   ```
-
-2. Install dependencies:
-   ```
-   npm install
-   ```
-
-3. Install Python dependencies:
-   ```
-   pip install -r requirements.txt
-   ```
-
-4. Start the development server:
-   ```
-   npm run dev
-   ```
-
-5. To build the application for production:
-   ```
-   npm run build
-   ```
-
-### Building Installer
-
-```
-npm run build:windows
+```bash
+npm install
+pip install -r backend/requirements.txt
+npm run tauri dev        # run the app
+npm run build:windows    # build the Windows installer
 ```
 
-## Usage
+## Tech
 
-1. **Initial Setup**: When you first launch the application, you'll need to configure your Ergani credentials.
-
-2. **Creating Schedules**: Click the "New Schedule" button to create a new schedule. You can add employees and assign shifts.
-
-3. **Managing Employees**: Use the "Employees" tab to add, edit, or remove employees.
-
-4. **Submitting to Ergani**: Click the "Submit" button to send the schedule data to the Ergani system.
-
-5. **Exporting Data**: Use the "Export" menu to export your schedules to various formats.
-
-## Configuration
-
-The application stores configuration data in the following location:
-
-- `%APPDATA%\ergani-schedule-manager\config.json`
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments
-
-- [Tauri](https://tauri.app/) - Framework for building desktop applications with web technologies
-- [React](https://reactjs.org/) - Frontend framework
-- [Python Flask](https://flask.palletsprojects.com/) - Backend API
-- [SQLite](https://www.sqlite.org/) - Database
+TypeScript · React · Tauri (Rust) · Python · pandas · Selenium · REST API · GitHub Actions
